@@ -1,0 +1,3 @@
+*.pdf
+progress/
+__pycache__/
