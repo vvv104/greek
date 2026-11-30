@@ -74,7 +74,7 @@ function home() {
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: tables, onchange: e => { set("tables", e.target.checked); home(); } }),
         "добавить слова из таблиц урока (числа, местоимения, …)"),
       h("div", { class: "actions" },
-        h("button", { class: "primary", type: "button", disabled: !pool.length, onclick: () => start(() => buildSession(pool, progress, size), `Слова, ${name}`) },
+        h("button", { class: "primary", type: "button", disabled: !pool.length, onclick: () => start(() => buildSession(pool, progress, size), `Слова, ${name}`, { pool, name, lesson: upto ? 0 : lesson }) },
           "Учить слова", h("small", {}, `${name}: выучено ${ps.learned} из ${ps.total}` + (ps.seen > ps.learned ? `, в работе ${ps.seen - ps.learned}` : ""))),
         h("button", { type: "button", onclick: () => start(() => buildSentences(lib, files, progress, lesson, upto, Math.min(size, 50)), `Предложения, ${name}`) },
           "Переводить предложения", h("small", {}, `грамматика и слова: ${name}`)),
@@ -108,10 +108,13 @@ function home() {
 const masterPool = () => lib.master.map(c => (c.lessons[0] ? c : { ...c, lessons: [1000] }));
 
 // ---------------------------------------------------------------- тренировка
-function start(build, title) {
+// scope — слова урока (уроков), по которым после захода показать общий результат
+function start(build, title, scope = null) {
   const cards = build();
   if (!cards.length) return;
-  ask(new Session(cards, progress, title), () => start(build, title));
+  const s = new Session(cards, progress, title);
+  s.scope = scope;
+  ask(s, () => start(build, title, scope));
 }
 
 function frame(s, card, body, question, buttons) {
@@ -165,6 +168,23 @@ function reveal(s, named) {
   showWithKeys(frame(s, c, body, "Прочитайте вслух — слово ещё вернётся.", h("div", { class: "big one" }, button("Дальше", () => next(false), "primary"))));
 }
 
+// Средний результат по уроку на данный момент — за все заходы; в режиме «Все до» ещё и по урокам этого захода
+function scopeResult({ pool, name, lesson }, answered) {
+  const t = progress.summary(pool), num = x => [x, "num"];
+  const touched = lesson ? [] : lib.lessons.filter(n => [...answered].some(c => c.lessons[0] === n));
+  return h("section", { class: "card" }, h("h2", {}, `Сейчас по всем заходам: ${name}`),
+    h("div", { class: "stats" },
+      h("div", {}, h("b", {}, percent(t.ok, t.bad) + "%"), "верных ответов в среднем"),
+      h("div", {}, h("b", {}, `${share(t.learned, t.total)}%`), `выучено: ${t.learned} из ${t.total}`),
+      h("div", {}, h("b", {}, String(t.seen - t.learned)), "в работе"),
+      h("div", {}, h("b", {}, String(t.total - t.seen)), "ещё не спрашивали")),
+    wordMeter(t),
+    touched.length && table([["Урок"], ["Верно в среднем", "num"], ["Выучено", "num"]], touched.map(n => {
+      const x = progress.summary(select(pool, n, false));
+      return [n, num(percent(x.ok, x.bad) + "%"), num(`${x.learned} из ${x.total}`)];
+    })));
+}
+
 function summary(s) {
   if (!s.done) return home();
   const { ok, bad, unknown } = s.log;
@@ -177,6 +197,7 @@ function summary(s) {
         h("div", {}, h("b", {}, String(unknown)), "не вспомнил"),
         h("div", {}, h("b", {}, String(bad - unknown)), "ошибся")),
       h("div", { class: "actions" }, button("Ещё заход", () => again(), "primary"), button("На главную", home))),
+    s.scope && scopeResult(s.scope, s.answered),
     s.mistakes.length && h("section", { class: "card" }, h("h2", {}, "Повторите"),
       table([["По-русски"], ["По-гречески"]], s.mistakes.map(c => [c.ru, [c.gr, "g"]]))),
   );
