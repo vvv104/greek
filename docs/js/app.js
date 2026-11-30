@@ -118,21 +118,19 @@ function home() {
     h("section", { class: "card" },
       h("h2", {}, "Компьютер и телефон"),
       h("p", { class: "muted" }, "Прогресс хранится на этом устройстве. Чтобы перенести его, сохраните файл здесь и загрузите на другом устройстве: записи объединятся."),
-      h("div", { class: "row" }, button("Сохранить прогресс в файл", exportProgress), button("Загрузить из файла", importProgress))),
-    resetCard(),
+      transferRow()),
   );
 }
 
 // Сброс в два нажатия; последний сброс можно отменить
-function resetCard() {
-  const box = h("section", { class: "card" });
-  const draw = sure => box.replaceChildren(h("h2", {}, "Начать заново"),
-    ...(sure ? [
-      h("p", {}, "Стереть всю статистику, выученные слова и открытые мастер-классы на этом устройстве?"),
-      h("div", { class: "row" }, button("Отмена", () => draw(false)), button("Да, начать заново", () => { progress.reset(); home(); }, "no"))]
-      : [h("div", { class: "row" },
-        button("Сбросить прогресс (начать заново)", () => draw(true), "", { disabled: !progress.sessions.length && !Object.keys(progress.items).length }),
-        ...(progress.canRestore ? [button("Вернуть прежний прогресс", () => { progress.restore(); home(); })] : []))]));
+function transferRow() {
+  const box = h("div", { class: "row" });
+  const draw = sure => box.replaceChildren(...(sure ? [
+    h("p", {}, "Стереть всю статистику, выученные слова и открытые мастер-классы на этом устройстве?"),
+    button("Отмена", () => draw(false)), button("Да, начать заново", () => { progress.reset(); home(); }, "no")]
+    : [button("Сохранить прогресс в файл", exportProgress), button("Загрузить из файла", importProgress),
+      button("Начать заново", () => draw(true), "", { disabled: !progress.sessions.length && !Object.keys(progress.items).length }),
+      ...(progress.canRestore ? [button("Вернуть прежний прогресс", () => { progress.restore(); home(); })] : [])]));
   draw(false);
   return box;
 }
@@ -359,7 +357,7 @@ function prayer() {
 let version = "";
 async function siteVersion() {
   try {
-    const tags = await Promise.all(["js/app.js", "js/core.js", "js/grammar.js", "style.css", ...DATA_FILES.map(n => `data/${n}.txt`)].map(async f => {
+    const tags = await Promise.all(["js/app.js", "js/core.js", "js/grammar.js", "js/topics2.js", "style.css", ...DATA_FILES.map(n => `data/${n}.txt`)].map(async f => {
       const r = await fetch(f, { method: "HEAD", cache: "no-store" });
       return r.ok ? r.headers.get("last-modified") || "" : "";
     }));

@@ -10,7 +10,7 @@ const errors = new Set();
 let seed = 7;
 const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 const ACC = g.ACCENTED + "ΆΈΉΊΌΎΏ";
-const noAccent = w => /^(για|γεια|γιος?|πιο|μια|ποι(α|ο|ος))$/i.test(w); // один слог
+const noAccent = w => /^(για|γεια|γιος?|πιο|μια|ποι(α|ο|ος|ον))$/i.test(w); // один слог
 const accents = w => [...w].filter(ch => ACC.includes(ch)).length;
 
 // 1. Буквы и ударения

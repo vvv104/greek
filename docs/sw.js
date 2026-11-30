@@ -1,7 +1,7 @@
 // Сначала сеть (чтобы новые конспекты появлялись сразу), без интернета — сохранённая копия
 const CACHE = "greek";
 const FILES = ["./", "style.css", "manifest.webmanifest", "icon-192.png", "icon-512.png",
-  "js/app.js", "js/core.js", "js/grammar.js",
+  "js/app.js", "js/core.js", "js/grammar.js", "js/topics2.js",
   ...["words", "master", "proverbs", "sentences", "prayer", "nouns", "verbs", "places"].map(n => `data/${n}.txt`)];
 
 self.addEventListener("install", e => {
