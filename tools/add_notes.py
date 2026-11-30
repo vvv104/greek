@@ -1,7 +1,8 @@
 """Добавить слова из тетради (записи на уроках) в words.txt, раздел «-- записи».
 
 Вход — текстовый файл:  == урок  /  греческий | русский
-Слово уже в программе — пропускается; только в таблицах — переносится из таблицы; иначе добавляется.
+Слово уже в этом или более раннем уроке — пропускается; в более позднем — повторяется в этом
+(прогресс у слова общий); только в таблицах — переносится из таблицы; иначе добавляется.
 Запуск:  python tools/add_notes.py файл
 """
 import re
@@ -52,6 +53,13 @@ for raw in Path(sys.argv[1]).read_text(encoding="utf-8").split("\n"):
     h = head(l.split("|")[0])
     found = where.get(h, [])
     program = [f for f in found if f[1] != "таблицы"]
+    if program and min(f[0] for f in program) > n:
+        l = program[0][2]
+        p = lesson_of[n]
+        p.insert(section_end(p, "записи"), l)
+        where[h].append((n, "записи", l))
+        print(f"повторено  {n}: {l}   (впервые было в уроке {program[0][0]})")
+        continue
     if program:
         print(f"уже есть   {n}: {l}   ← урок {program[0][0]}: {program[0][2]}")
         continue
