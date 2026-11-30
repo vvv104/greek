@@ -99,9 +99,11 @@ assert.deepEqual(p3.items, p2.items); assert.equal(p3.sessions.length, 1);
 assert.throws(() => p3.merge('{"x":1}')); assert.throws(() => p3.merge("мусор"));
 assert.deepEqual(p3.items, p2.items);
 // мастер-класс
-assert(!p2.masterUnlocked(lib));
+assert.equal(p2.unlocked(lib).size, 0);
+for (const c of core.select(lib.words, 5, false)) for (let i = 0; i < 3; i++) p2.record(c.id, true);
+assert(p2.unlocked(lib).has(5) && !p2.unlocked(lib).has(32), "открывается только свой урок");
 for (const c of lib.words) for (let i = 0; i < 3; i++) p2.record(c.id, true);
-assert(p2.masterUnlocked(lib)); p2.items = {}; assert(p2.masterUnlocked(lib), "не закрывается после новых конспектов");
+assert.equal(p2.unlocked(lib).size, lib.lessons.length); p2.items = {}; assert.equal(p2.unlocked(lib).size, lib.lessons.length, "не закрывается после новых конспектов");
 // повреждение записи
 st.setItem("greek-progress-v1", "{мусор");
 const p4 = new core.Progress(st);

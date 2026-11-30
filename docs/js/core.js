@@ -2,7 +2,7 @@
 
 export const LEARNED = 3;            // столько верных ответов подряд — слово выучено
 export const MAX_LEVEL = 6;
-export const UNLOCK_PERCENT = 90;    // с этого процента открываются мастер-класс и поговорки
+export const UNLOCK_PERCENT = 90;    // с этого процента слов урока открываются его мастер-класс и поговорки
 const DAY = 86400000;
 const REVIEW_DAYS = { 3: 2, 4: 5, 5: 12, 6: 30 }; // через сколько дней выученное пора повторить
 
@@ -137,7 +137,8 @@ export class Progress {
     const have = new Set(this.sessions.map(s => s.time));
     this.sessions.push(...other.sessions.filter(s => Number.isFinite(s?.time) && !have.has(s.time)));
     this.sessions.sort((a, b) => a.time - b.time);
-    if (other.settings.masterUnlocked) this.settings.masterUnlocked = true;
+    if (Array.isArray(other.settings.unlocked))
+      this.settings.unlocked = [...new Set([...(this.settings.unlocked || []), ...other.settings.unlocked.filter(Number.isInteger)])].sort((x, y) => x - y);
     this.save();
   }
 
@@ -162,15 +163,15 @@ export class Progress {
     return s;
   }
 
-  masterUnlocked(lib) {
-    if (this.settings.masterUnlocked) return true;
-    const s = this.summary(lib.words);
-    if (s.total && s.learned * 100 >= s.total * UNLOCK_PERCENT) {
-      this.settings.masterUnlocked = true; // новые конспекты уже не закроют мастер-класс
-      this.save();
-      return true;
+  // Уроки, где выучено 90% слов: их мастер-класс и поговорки открыты. Открытое уже не закрывается
+  unlocked(lib) {
+    const open = new Set(this.settings.unlocked || []), before = open.size;
+    for (const n of lib.lessons) {
+      const s = this.summary(select(lib.words, n, false));
+      if (s.total && s.learned * 100 >= s.total * UNLOCK_PERCENT) open.add(n);
     }
-    return false;
+    if (open.size > before) { this.settings.unlocked = [...open].sort((x, y) => x - y); this.save(); }
+    return open;
   }
 }
 

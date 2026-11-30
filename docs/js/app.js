@@ -48,10 +48,21 @@ document.addEventListener("keydown", e => {
 // ---------------------------------------------------------------- главная
 function home() {
   const lesson = lessonNow(), upto = opt("upto", false), tables = opt("tables", false), size = opt("size", 20);
-  const total = progress.summary(lib.words), unlocked = progress.masterUnlocked(lib);
+  const total = progress.summary(lib.words), unlocked = progress.unlocked(lib);
   const pool = select(tables ? [...lib.words, ...lib.tables] : lib.words, lesson, upto);
   const ps = progress.summary(pool), name = lessonTitle(lesson, upto);
-  const lockText = `🔒 откроется при ${UNLOCK_PERCENT}% (сейчас ${share(total.learned, total.total)}%)`;
+  // мастер-класс и поговорки: свои у каждого урока, открываются по словам этого урока
+  const extra = (title, all, what) => {
+    const mine = select(all, lesson, upto), ready = mine.filter(c => unlocked.has(c.lessons[0]));
+    const now = progress.summary(select(lib.words, lesson, false)), sum = progress.summary(ready);
+    const closed = new Set(mine.map(c => c.lessons[0]).filter(n => !unlocked.has(n))).size;
+    const text = !mine.length ? `${name}: здесь нет`
+      : ready.length ? `${name}: ${what} ${sum.learned} из ${sum.total}` + (closed ? `, закрыто уроков: ${closed}` : "")
+        : upto ? `🔒 откроется по урокам, где выучено ${UNLOCK_PERCENT}% слов`
+          : `🔒 откроется, когда в уроке ${lesson} выучено ${UNLOCK_PERCENT}% слов (сейчас ${share(now.learned, now.total)}%)`;
+    return h("button", { type: "button", disabled: !ready.length, onclick: () => start(() => buildSession(ready, progress, size), `${title}, ${name}`) },
+      title, h("small", {}, text));
+  };
 
   const choose = (label, value, key, cur) => button(label, () => { set(key, value); home(); }, "", { "aria-pressed": String(cur === value) });
   const sizes = h("select", { "aria-label": "Сколько карточек", onchange: e => { set("size", +e.target.value); home(); } },
@@ -94,17 +105,15 @@ function home() {
         const s = progress.summary(select(lib.words, n, false));
         return h("button", {
           class: "lesson", type: "button", "aria-pressed": String(n === lesson),
-          "aria-label": `Урок ${n}, выучено ${s.learned} из ${s.total}, в работе ${s.seen - s.learned}`, onclick: () => { set("lesson", n); home(); },
-        }, h("b", {}, String(n)), h("small", {}, `${s.learned}/${s.total}`),
+          "aria-label": `Урок ${n}, выучено ${s.learned} из ${s.total}, в работе ${s.seen - s.learned}` + (unlocked.has(n) ? ", мастер-класс открыт" : ""), onclick: () => { set("lesson", n); home(); },
+        }, h("b", {}, String(n) + (unlocked.has(n) ? " ★" : "")), h("small", {}, `${s.learned}/${s.total}`),
           s.seen > s.learned && h("small", {}, `начато ${s.seen - s.learned}`), wordMeter(s, true));
       }))),
     h("section", { class: "card" },
-      h("h2", {}, "Отдельно"),
+      h("h2", {}, `Мастер-класс и поговорки: ${name}`),
       h("div", { class: "actions" },
-        h("button", { type: "button", disabled: !unlocked, onclick: () => start(() => buildSession(masterPool(), progress, size), "Мастер-класс") },
-          "Мастер-класс", h("small", {}, unlocked ? `слова из диалогов: ${progress.summary(lib.master).learned} из ${lib.master.length}` : lockText)),
-        h("button", { type: "button", disabled: !unlocked, onclick: () => start(() => buildSession(lib.proverbs, progress, size), "Поговорки") },
-          "Поговорки", h("small", {}, unlocked ? `${progress.summary(lib.proverbs).learned} из ${lib.proverbs.length}` : lockText)),
+        extra("Мастер-класс", lib.master, "слова из диалогов"),
+        extra("Поговорки", lib.proverbs, "выучено"),
         button("Отче наш", prayer))),
     h("section", { class: "card" },
       h("h2", {}, "Компьютер и телефон"),
@@ -112,9 +121,6 @@ function home() {
       h("div", { class: "row" }, button("Сохранить прогресс в файл", exportProgress), button("Загрузить из файла", importProgress))),
   );
 }
-
-// Алфавитные слова вводного занятия (урок 0) — в самый конец мастер-класса
-const masterPool = () => lib.master.map(c => (c.lessons[0] ? c : { ...c, lessons: [1000] }));
 
 // ---------------------------------------------------------------- тренировка
 // Кольцо-таймер: из полного зелёного убывает, желтеет, краснеет. Пока страница скрыта, время не идёт
@@ -161,6 +167,7 @@ function start(build, title, scope = null) {
   if (!cards.length) return;
   const s = new Session(cards, progress, title);
   s.scope = scope;
+  s.before = progress.unlocked(lib);
   ask(s, () => start(build, title, scope));
 }
 
@@ -253,6 +260,7 @@ function summary(s) {
   if (!s.done) return home();
   stopTimer();
   const { ok, bad, unknown } = s.log;
+  const opened = [...progress.unlocked(lib)].filter(n => !s.before.has(n) && [...lib.master, ...lib.proverbs].some(c => c.lessons[0] === n));
   show(header("Итог захода"),
     h("section", { class: "card" },
       h("p", { class: "muted" }, s.log.title),
@@ -263,6 +271,7 @@ function summary(s) {
         h("div", {}, h("b", {}, String(bad - unknown)), "ошибся")),
       waitResult(s),
       h("div", { class: "actions" }, button("Ещё заход", () => again(), "primary"), button("На главную", home))),
+    opened.length && h("div", { class: "notice" }, opened.map(n => h("div", {}, `★ Урок ${n}: выучено ${UNLOCK_PERCENT}% слов, открыты мастер-класс и поговорки этого урока.`))),
     s.scope && scopeResult(s.scope, s.answered),
     s.mistakes.length && h("section", { class: "card" }, h("h2", {}, "Повторите"),
       table([["По-русски"], ["По-гречески"]], s.mistakes.map(c => [c.ru, [c.gr, "g"]]))),
