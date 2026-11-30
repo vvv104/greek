@@ -59,7 +59,7 @@ export class Library {
       if (found) {
         if (!found.lessons.includes(lesson)) found.lessons.push(lesson);
         if (kind === "w") found.kind = "w"; // есть и в словарике — значит программное
-      } else words.set(id, { ...card(id, gr, ru, lesson, kind), text: section === "тексты" });
+      } else words.set(id, { ...card(id, gr, ru, lesson, kind), text: !!section && section !== "таблицы" });
     }
     const all = [...words.values()];
     addHints(all);
