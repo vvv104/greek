@@ -55,11 +55,11 @@ export class Library {
   constructor(files) {
     const words = new Map();
     for (const { lesson, section, left: gr, right: ru } of parse(files.words, "words")) {
-      const id = "w:" + gr, kind = section ? "t" : "w", found = words.get(id);
+      const id = "w:" + gr, kind = section === "таблицы" ? "t" : "w", found = words.get(id);
       if (found) {
         if (!found.lessons.includes(lesson)) found.lessons.push(lesson);
         if (kind === "w") found.kind = "w"; // есть и в словарике — значит программное
-      } else words.set(id, card(id, gr, ru, lesson, kind));
+      } else words.set(id, { ...card(id, gr, ru, lesson, kind), text: section === "тексты" });
     }
     const all = [...words.values()];
     addHints(all);
@@ -211,7 +211,7 @@ export function buildSession(cards, progress, size, rng = Math.random, now = Dat
   growing = shuffle(growing, rng).sort((x, y) => last(x) - last(y)); // кого давно не спрашивали — раньше
   due.sort((x, y) => last(x) - last(y));
   rest = weightedOrder(rest, c => 0.2 + weak(c), rng);
-  fresh = shuffle(fresh, rng).sort((x, y) => x.lessons[0] - y.lessons[0]);
+  fresh = shuffle(fresh, rng).sort((x, y) => x.lessons[0] - y.lessons[0] || !!x.text - !!y.text); // в уроке сначала словарик
 
   const all = size >= 1000; // «все» — без ограничений
   const known = [...growing, ...due], share = f => Math.round(size * f);
