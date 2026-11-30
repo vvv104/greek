@@ -3,7 +3,6 @@
 export const LEARNED = 3;            // столько верных ответов подряд — слово выучено
 export const MAX_LEVEL = 6;
 export const UNLOCK_PERCENT = 90;    // с этого процента открываются мастер-класс и поговорки
-export const FIRST_SENTENCE_LESSON = 15;
 const DAY = 86400000;
 const REVIEW_DAYS = { 3: 2, 4: 5, 5: 12, 6: 30 }; // через сколько дней выученное пора повторить
 

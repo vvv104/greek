@@ -29,7 +29,7 @@ for (const c of [...lib.words, ...lib.tables]) if (c.hint) console.log(`  под
 
 // 2. Генератор: каждая тема на каждом уроке
 const last = lib.lessons.at(-1), show = +process.argv[2] || 0;
-for (let lesson = core.FIRST_SENTENCE_LESSON; lesson <= last + 1; lesson++) {
+for (let lesson = lib.lessons[0]; lesson <= last + 1; lesson++) {
   const m = new g.Maker(files, lesson, rng);
   for (const t of g.topicsFor(lesson, true)) for (let i = 0; i < 60; i++) {
     let c;
@@ -94,8 +94,8 @@ assert.equal(g.withPossessive("το αυτοκίνητο", "μου"), "το αυ
 assert.equal(g.withPossessive("το βιβλίο", "μου"), "το βιβλίο μου");
 assert.equal(g.withPossessive("το διαβατήριο", "σου"), "το διαβατήριό σου");
 assert.equal(g.finalNu("τη~ πόρτα τη~ γιαγιά δε~ ντύνω μη~ διαβάσεις δε~ τη~ ξέρω δε~ άφησα"), "την πόρτα τη γιαγιά δεν ντύνω μη διαβάσεις δεν την ξέρω δεν άφησα");
-for (const [l, u] of [[15, false], [15, true], [32, false], [32, true], [33, false]]) {
-  const b = g.buildSentences(lib, files, p4, l, u, 20, rng);
+for (const [l, u] of [...lib.lessons.map(n => [n, false]), [15, true], [32, false], [32, true], [33, false]]) {
+  const b = g.buildSentences(lib, files, new core.Progress(memory()), l, u, 20, rng);
   assert(b.length >= 18, `предложений для урока ${l}: ${b.length}`);
 }
 

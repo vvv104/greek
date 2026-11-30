@@ -1,4 +1,4 @@
-import { Library, Progress, Session, DATA_FILES, LEARNED, UNLOCK_PERCENT, FIRST_SENTENCE_LESSON, buildSession, select, percent, weakness } from "./core.js";
+import { Library, Progress, Session, DATA_FILES, LEARNED, UNLOCK_PERCENT, buildSession, select, percent, weakness } from "./core.js";
 import { buildSentences, TOPICS } from "./grammar.js";
 
 const root = document.getElementById("app");
@@ -50,7 +50,6 @@ function home() {
   const total = progress.summary(lib.words), unlocked = progress.masterUnlocked(lib);
   const pool = select(tables ? [...lib.words, ...lib.tables] : lib.words, lesson, upto);
   const ps = progress.summary(pool), name = lessonTitle(lesson, upto);
-  const noSentences = lesson < FIRST_SENTENCE_LESSON;
   const lockText = `🔒 откроется при ${UNLOCK_PERCENT}% (сейчас ${share(total.learned, total.total)}%)`;
 
   const choose = (label, value, key, cur) => button(label, () => { set(key, value); home(); }, "", { "aria-pressed": String(cur === value) });
@@ -77,8 +76,8 @@ function home() {
       h("div", { class: "actions" },
         h("button", { class: "primary", type: "button", disabled: !pool.length, onclick: () => start(() => buildSession(pool, progress, size), `Слова, ${name}`) },
           "Учить слова", h("small", {}, `${name}: выучено ${ps.learned} из ${ps.total}` + (ps.seen > ps.learned ? `, в работе ${ps.seen - ps.learned}` : ""))),
-        h("button", { type: "button", disabled: noSentences, onclick: () => start(() => buildSentences(lib, files, progress, lesson, upto, Math.min(size, 50)), `Предложения, ${name}`) },
-          "Переводить предложения", h("small", {}, noSentences ? `начинаются с урока ${FIRST_SENTENCE_LESSON}` : "времена, падежи, склонения")),
+        h("button", { type: "button", onclick: () => start(() => buildSentences(lib, files, progress, lesson, upto, Math.min(size, 50)), `Предложения, ${name}`) },
+          "Переводить предложения", h("small", {}, `грамматика и слова: ${name}`)),
         button("Список слов", () => wordList(lesson, upto, pool)))),
     h("section", { class: "card" },
       h("h2", {}, "Урок"),

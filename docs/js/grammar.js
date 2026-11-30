@@ -177,7 +177,7 @@ export class Maker {
   }
   person(plural = false) { return this.pick(this.tagged("S", plural ? "pnom" : "nom")); }
   subject(avoid = null) {
-    const p = this.pick([0, 1, 2, 2, 3, 4, 5]);
+    const p = this.pick(this.lesson < 14 ? [0, 1, 2, 2, 3, 4] : [0, 1, 2, 2, 3, 4, 5]); // мн. число — с урока 14
     if (p !== 2 && p !== 5) return new Subj(p);
     let n;
     do n = this.person(p === 5); while (n.key === avoid);
@@ -222,7 +222,149 @@ const isGenO = n => /[οό]$/.test(n.key);
 const hasAorist = v => v.aorLesson && v.key !== "χάνω";
 const hasImper = v => v.impS !== "-";
 
-topic("present_object", 15, "Настоящее время (Ενεστώτας) + винительный падеж", m => {
+// ---------------- уроки 1–12: είμαι, артикли, где и откуда
+// урок, по-русски, по-гречески, род
+const JOBS = [[2, "учительница", "δασκάλα", "f"], [2, "бухгалтер", "λογιστής", "m"], [2, "бухгалтер (ж.р.)", "λογίστρια", "f"],
+  [2, "ученик", "μαθητής", "m"], [2, "ученица", "μαθήτρια", "f"], [2, "преподаватель (ж.р.)", "καθηγήτρια", "f"],
+  [2, "инженер", "μηχανικός", "m"], [2, "рабочий", "εργάτης", "m"], [3, "учитель", "δάσκαλος", "m"],
+  [3, "преподаватель", "καθηγητής", "m"], [3, "рабочая", "εργάτρια", "f"], [4, "студент", "φοιτητής", "m"],
+  [4, "студентка", "φοιτήτρια", "f"], [4, "парикмахер (ж.р.)", "κομμώτρια", "f"], [4, "электрик", "ηλεκτρολόγος", "m"],
+  [4, "сантехник", "υδραυλικός", "m"], [4, "врач", "γιατρός", "m"], [4, "фармацевт", "φαρμακοποιός", "m"],
+  [5, "продавщица", "πωλήτρια", "f"], [5, "капитан", "καπετάνιος", "m"], [5, "матрос", "ναύτης", "m"], [8, "продавец", "πωλητής", "m"]];
+// откуда, где, винительный с артиклем
+const LANDS = [["из Греции", "в Греции", "την Ελλάδα"], ["из России", "в России", "τη~ Ρωσία"], ["из Украины", "в Украине", "την Ουκρανία"],
+  ["из Афин", "в Афинах", "την Αθήνα"], ["из Москвы", "в Москве", "τη~ Μόσχα"], ["с Кипра", "на Кипре", "την Κύπρο"],
+  ["из Пирея", "в Пирее", "τον Πειραιά"], ["из Канады", "в Канаде", "τον Καναδά"], ["из Киева", "в Киеве", "το Κίεβο"],
+  ["из Санкт-Петербурга", "в Санкт-Петербурге", "την Αγία Πετρούπολη"], ["из Салоник", "в Салониках", "τη~ Θεσσαλονίκη"]];
+const AM = ["είμαι", "είσαι", "είναι", "είμαστε", "είστε", "είναι"];
+const LIVE = ["живу", "живёшь", "живёт", "живём", "живёте", "живут"];
+const IT = { m: "он", f: "она", n: "оно", p: "они" };
+const FLOORS = [["на первом этаже", "στον πρώτο όροφο"], ["на втором этаже", "στον δεύτερο όροφο"], ["на третьем этаже", "στον τρίτο όροφο"],
+  ["на четвёртом этаже", "στον τέταρτο όροφο"], ["на пятом этаже", "στον πέμπτο όροφο"], ["на нулевом этаже", "στο ισόγειο"],
+  ["в полуподвале", "στο ημιυπόγειο"]];
+const SURFACES = [["столе", "столом", "το τραπέζι"], ["стуле", "стулом", "την καρέκλα"], ["письменном столе", "письменным столом", "το γραφείο"],
+  ["кровати", "кроватью", "το κρεβάτι"]];
+
+const names = m => m.tagged("N");
+const things = m => Object.values(m.nouns).filter(n => n.lesson <= m.lesson && n.has("nom") && ["P", "D", "W", "G", "C", "L"].some(t => n.tags.has(t)));
+const jobs = (m, g) => JOBS.filter(j => j[0] <= m.lesson && (!g || j[3] === g));
+
+topic("what_is_it", 1, "Что это? (без артикля)", m => {
+  const [a, b] = shuffle(things(m), m.rng);
+  return m.chance(0.6) ? [`Что это? Это ${a.ru.nom}.`, `Τι είναι αυτό; Αυτό είναι ${a.gr.nom}.`]
+    : [`Это ${a.ru.nom}? Нет, это ${b.ru.nom}.`, `Είναι ${a.gr.nom}; Όχι, είναι ${b.gr.nom}.`];
+});
+topic("where_from", 1, "Откуда? από + винительный", m => {
+  const l = m.pick(LANDS), k = m.pick([0, 1, 2]);
+  return [[`Откуда ты? Я ${l[0]}.`, `Από πού είσαι; Είμαι από ${l[2]}.`], [`Откуда вы? Мы ${l[0]}.`, `Από πού είστε; Είμαστε από ${l[2]}.`],
+    [`Ты ${l[0]}? Нет, я не ${l[0]}.`, `Είσαι από ${l[2]}; Όχι, δεν είμαι από ${l[2]}.`]][k];
+});
+topic("my_name", 1, "Как зовут? (имя в винительном, без -ς)", m => {
+  const n = m.pick(names(m));
+  return m.chance(0.5) ? [`Как тебя зовут? Меня зовут ${n.ru.nom}.`, `Πώς σε λένε; Με λένε ${n.gr.acc}.`]
+    : [`Как вас зовут? Меня зовут ${n.ru.nom}.`, `Πώς σας λένε; Με λένε ${n.gr.acc}.`];
+});
+
+topic("be_job", 2, "Είμαι + профессия (без артикля)", m => {
+  if (m.chance(0.5)) {
+    const n = m.pick(names(m)), j = m.pick(jobs(m, n.g)), no = m.chance(0.3);
+    return [`${n.ru.nom} — ${no ? "не " : ""}${j[1]}.`, `${n.art("nom")} ${no ? "δε~ " : ""}είναι ${j[2]}.`];
+  }
+  const j = m.pick(jobs(m)), p = m.pick([0, 1]), no = m.chance(0.3);
+  return [`${RU_PRON[p]} ${no ? "не " : ""}${j[1]}.`, `${no ? "δε~ " : ""}${AM[p]} ${j[2]}.`];
+});
+topic("where_live_short", 2, "Πού μένεις; Μένω σε …", m => {
+  const l = m.pick(LANDS);
+  return m.chance(0.5) ? [`Где ты живёшь? Я живу ${l[1]}.`, `Πού μένεις; Μένω σ${l[2]}.`]
+    : [`Где вы живёте? Мы живём ${l[1]}.`, `Πού μένετε; Μένουμε σ${l[2]}.`];
+});
+
+topic("where_here_it_is", 3, "Πού είναι …; Να, …", m => {
+  const n = m.pick(things(m));
+  return [`Где ${n.ru.nom}? Вот ${n.ru.nom}.`, `Πού είναι ${n.art("nom")}; Να, ${n.art("nom")}.`];
+});
+topic("job_question", 3, "Вопрос о профессии: Ναι / Όχι", m => {
+  const n = m.pick(names(m)), [a, b] = shuffle(jobs(m, n.g), m.rng), it = n.g === "f" ? "она" : "он";
+  return m.chance(0.5) ? [`${n.ru.nom} — ${a[1]}? Нет, ${it} ${b[1]}.`, `${n.art("nom")} είναι ${a[2]}; Όχι, είναι ${b[2]}.`]
+    : [`${n.ru.nom} — ${a[1]}? Да, ${it} ${a[1]}.`, `${n.art("nom")} είναι ${a[2]}; Ναι, είναι ${a[2]}.`];
+});
+
+topic("his_name", 4, "Πώς τον / τη λένε;", m => {
+  const n = m.pick(names(m)), [ru, gr] = n.g === "f" ? ["её", "τη~"] : ["его", "τον"];
+  return m.chance(0.6) ? [`Как ${ru} зовут? ${cap(ru)} зовут ${n.ru.nom}.`, `Πώς ${gr} λένε; ${cap(gr)} λένε ${n.gr.acc}.`]
+    : [`${cap(ru)} не зовут ${n.ru.nom}.`, `Δε~ ${gr} λένε ${n.gr.acc}.`];
+});
+
+topic("here_there", 5, "Εδώ / εκεί, есть / нет", m => {
+  const n = m.pick([...things(m), ...m.tagged("S")]), p = m.pick([["здесь", "εδώ"], ["там", "εκεί"]]);
+  return m.chance(0.5) ? [`${n.ru.nom} ${p[0]}.`, `${n.art("nom")} είναι ${p[1]}.`]
+    : [`${n.ru.gen} ${p[0]} нет.`, `${n.art("nom")} δεν είναι ${p[1]}.`];
+});
+
+topic("where_in", 6, "Где? στον / στην / στο", m => {
+  const n = m.person(), p = m.place();
+  return m.chance(0.5) ? [`Где ${n.ru.nom}? ${cap(IT[n.rg])} ${p.where}.`, `Πού είναι ${n.art("nom")}; Είναι ${p.se}.`]
+    : [`${n.ru.nom} ${p.where}.`, `${n.art("nom")} είναι ${p.se}.`];
+});
+topic("on_under", 6, "Πάνω σε / κάτω από", m => {
+  const n = m.pick(m.tagged("D").filter(x => x.key !== "καρέκλα")), s = m.pick(SURFACES);
+  return m.chance(0.5) ? [`${n.ru.nom} на ${s[0]}.`, `${n.art("nom")} είναι πάνω σ${s[2]}.`]
+    : [`${n.ru.nom} под ${s[1]}.`, `${n.art("nom")} είναι κάτω από ${s[2]}.`];
+});
+
+topic("we_you_they", 7, "Είμαστε, είστε, είναι: я и …, ты и …", m => {
+  const [a, b] = shuffle(names(m), m.rng), p = m.place(), no = m.neg();
+  return m.pick([[`Я и ${a.ru.nom} ${no[0]}${p.where}.`, `Εγώ κι ${a.art("nom")} ${no[1]}είμαστε ${p.se}.`],
+    [`Ты и ${a.ru.nom} ${no[0]}${p.where}.`, `Εσύ κι ${a.art("nom")} ${no[1]}είστε ${p.se}.`],
+    [`${a.ru.nom} и ${b.ru.nom} ${no[0]}${p.where}.`, `${a.art("nom")} κι ${b.art("nom")} ${no[1]}είναι ${p.se}.`]]);
+});
+
+topic("who_is", 8, "Ποιος; Ποια;", m => {
+  const fem = m.chance(0.5), j = m.pick(jobs(m, fem ? "f" : "m"));
+  return fem ? [`Кто эта госпожа? Это ${j[1]}.`, `Ποια είναι η κυρία; Είναι η ${j[2]}.`]
+    : [`Кто этот господин? Это ${j[1]}.`, `Ποιος είναι ο κύριος; Είναι ο ${j[2]}.`];
+});
+
+topic("live_conj", 9, "Μένω: все лица", m => {
+  const s = m.subject(), no = m.neg();
+  const w = m.pick([...LANDS.map(l => [l[1], "σ" + l[2]]), ["в деревне", "στο χωριό"], ["на даче", "στο εξοχικό"], ["в многоэтажном доме", "σε πολυκατοικία"]]);
+  return [`${s.ru} ${no[0]}${LIVE[s.p]} ${w[0]}.`, `${s.gr} ${no[1]}μέν${PRES[s.p]} ${w[1]}.`];
+});
+
+topic("floors", 10, "Этажи (порядковые числительные)", m => {
+  const s = m.subject(), [a, b] = shuffle([...FLOORS], m.rng);
+  return m.chance(0.6) ? [`${s.ru} ${LIVE[s.p]} ${a[0]}.`, `${s.gr} μέν${PRES[s.p]} ${a[1]}.`]
+    : [`Ты живёшь ${a[0]}? Нет, я живу ${b[0]}.`, `Μένεις ${a[1]}; Όχι, μένω ${b[1]}.`];
+});
+topic("inside_outside", 10, "Μέσα σε / έξω σε", m => {
+  const n = m.person();
+  const p = m.pick([["внутри, в классе", "μέσα στην τάξη"], ["внутри, в спальне", "μέσα στην κρεβατοκάμαρα"], ["внутри, в кабинете", "μέσα στο γραφείο"],
+    ["снаружи, в коридоре", "έξω στον διάδρομο"], ["снаружи, на балконе", "έξω στο μπαλκόνι"]]);
+  return [`${n.ru.nom} ${p[0]}.`, `${n.art("nom")} είναι ${p[1]}.`];
+});
+
+topic("speak_know", 11, "Μιλάω / ξέρω + язык", m => {
+  const [a, b] = shuffle([["греческий", "Ελληνικά"], ["русский", "Ρωσικά"], ["английский", "Αγγλικά"], ["французский", "Γαλλικά"],
+    ["немецкий", "Γερμανικά"], ["итальянский", "Ιταλικά"], ["испанский", "Ισπανικά"], ["украинский", "Ουκρανικά"]], m.rng);
+  const po = x => "по-" + x[0].slice(0, -1);
+  return m.pick([() => [`Ты говоришь ${po(a)}? Нет, я говорю ${po(b)}.`, `Μιλάς ${a[1]}; Όχι, μιλάω ${b[1]}.`],
+    () => [`Вы говорите ${po(a)}? Да, мы говорим ${po(a)}.`, `Μιλάτε ${a[1]}; Ναι, μιλάμε ${a[1]}.`],
+    () => [`Я не знаю ${a[0]}, знаю только ${b[0]}.`, `Δε~ ξέρω ${a[1]}, ξέρω μόνο ${b[1]}.`],
+    () => {
+      const adv = m.pick([["хорошо", "καλά"], ["очень хорошо", "πολύ καλά"], ["немного", "λίγο"], ["достаточно хорошо", "αρκετά καλά"], ["в совершенстве", "άπταιστα"]]);
+      const n = m.pick(names(m));
+      return [`${n.ru.nom} ${adv[0]} говорит ${po(a)}.`, `${n.art("nom")} μιλάει ${adv[1]} τα ${a[1]}.`];
+    }])();
+});
+
+topic("near_far", 12, "Κοντά σε / μακριά από", m => {
+  const refs = ["πόρτα", "παράθυρο", "δέντρο", "αυτοκίνητο", "σπίτι"].map(k => m.nouns[k]).concat(m.tagged("L"));
+  const a = m.pick([...m.tagged("L"), ...m.tagged("S")]), b = m.pick(refs.filter(x => x.key !== a.key));
+  return m.chance(0.5) ? [`${a.ru.nom} около ${b.ru.gen}.`, `${a.art("nom")} είναι κοντά σ${b.art("acc")}.`]
+    : [`${a.ru.nom} далеко от ${b.ru.gen}.`, `${a.art("nom")} είναι μακριά από ${b.art("acc")}.`];
+});
+
+topic("present_object", 13, "Настоящее время (Ενεστώτας) + винительный падеж", m => {
   const { v, o } = m.act(), s = m.subject(o.key), n = m.neg();
   return [`${s.ru} ${n[0]}${v.ipf.pres[s.p]} ${o.ru}.`, `${s.gr} ${n[1]}${v.present(s.p)} ${o.gr}.`];
 });
@@ -285,7 +427,7 @@ topic("genitive_plural", 18, "Родительный падеж мн. числа
   const t = m.pick([["здесь", "είναι εδώ"], ["там", "είναι εκεί"]]);
   return [`${x.ru.pnom} ${n.ru.pgen} ${t[0]}.`, `${x.art("pnom")} ${n.art("pgen")} ${t[1]}.`];
 });
-topic("plural_subject", 18, "Множественное число", m => {
+topic("plural_subject", 14, "Множественное число", m => {
   const { v, o } = m.act();
   const n = m.pick(m.tagged("S", "pnom").filter(x => x.key !== o.key));
   return [`${n.ru.pnom} ${v.ipf.pres[5]} ${o.ru}.`, `${n.art("pnom")} ${v.present(5)} ${o.gr}.`];
@@ -513,14 +655,18 @@ export function topicsFor(lesson, upto) {
 // Треть — предложения из конспекта, остальное составляется. Слабые темы чаще
 export function buildSentences(lib, files, progress, lesson, upto, size, rng = Math.random) {
   const cards = buildSession(select(lib.sentences, lesson, upto), progress, Math.round(size / 3), rng);
-  const maker = new Maker(files, lesson, rng), names = topicsFor(lesson, upto);
-  const weights = names.map(n => 1 + weakness(progress.get("g:" + n)));
-  const sum = weights.reduce((a, b) => a + b, 0), seen = new Set(cards.map(c => c.gr));
-  for (let tries = 0; names.length && cards.length < size && tries < size * 30; tries++) {
-    let x = rng() * sum, k = 0;
-    while (k < names.length - 1 && (x -= weights[k]) > 0) k++;
-    const c = maker.make(names[k]);
-    if (!seen.has(c.gr)) { seen.add(c.gr); cards.push(c); }
-  }
+  const maker = new Maker(files, lesson, rng), seen = new Set(cards.map(c => c.gr));
+  const fill = names => {
+    const weights = names.map(n => 1 + weakness(progress.get("g:" + n)));
+    const sum = weights.reduce((x, y) => x + y, 0);
+    for (let tries = 0; names.length && cards.length < size && tries < size * 30; tries++) {
+      let x = rng() * sum, k = 0;
+      while (k < names.length - 1 && (x -= weights[k]) > 0) k++;
+      const c = maker.make(names[k]);
+      if (!seen.has(c.gr)) { seen.add(c.gr); cards.push(c); }
+    }
+  };
+  fill(topicsFor(lesson, upto));
+  fill(topicsFor(lesson, true)); // своих предложений не хватило — добираем из пройденного
   return shuffle(cards, rng);
 }
