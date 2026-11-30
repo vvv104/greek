@@ -104,6 +104,18 @@ for (const c of core.select(lib.words, 5, false)) for (let i = 0; i < 3; i++) p2
 assert(p2.unlocked(lib).has(5) && !p2.unlocked(lib).has(32), "открывается только свой урок");
 for (const c of lib.words) for (let i = 0; i < 3; i++) p2.record(c.id, true);
 assert.equal(p2.unlocked(lib).size, lib.lessons.length); p2.items = {}; assert.equal(p2.unlocked(lib).size, lib.lessons.length, "не закрывается после новых конспектов");
+// сброс и возврат
+{
+  const q = new core.Progress(memory()), [a, b] = lib.words;
+  q.storage.removeItem = k => q.storage.d.delete(k);
+  q.settings.size = 30; q.settings.unlocked = [5]; q.record(a.id, true, 1000); q.sessions.push({ time: 1, title: "", ok: 1, bad: 0, unknown: 0 }); q.save();
+  q.reset();
+  assert.deepEqual([q.items, q.sessions, q.settings], [{}, [], { size: 30 }]); assert(q.canRestore);
+  assert.deepEqual(new core.Progress(q.storage).items, {}, "сброс сохранён");
+  q.record(b.id, true, 2000); q.restore();
+  assert.equal(q.get(a.id).ok, 1); assert.equal(q.get(b.id).ok, 1); assert.deepEqual(q.settings.unlocked, [5]);
+  assert.equal(q.sessions.length, 1); assert(!q.canRestore);
+}
 // повреждение записи
 st.setItem("greek-progress-v1", "{мусор");
 const p4 = new core.Progress(st);

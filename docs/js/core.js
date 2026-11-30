@@ -142,6 +142,19 @@ export class Progress {
     this.save();
   }
 
+  // Начать заново: настройки остаются, прежний прогресс откладывается, чтобы его можно было вернуть
+  reset() {
+    this.storage.setItem(KEY + "-old", this.dump());
+    const { unlocked, ...settings } = this.settings;
+    this.items = {}; this.sessions = []; this.settings = settings;
+    this.save();
+  }
+  get canRestore() { return !!this.storage.getItem(KEY + "-old"); }
+  restore() { // сделанное после сброса не теряется
+    this.merge(this.storage.getItem(KEY + "-old"));
+    this.storage.removeItem(KEY + "-old");
+  }
+
   get(id) { return this.items[id] || EMPTY; }
   seen(id) { const it = this.get(id); return it.ok + it.bad > 0; }
   learned(id) { return this.get(id).level >= LEARNED; }
