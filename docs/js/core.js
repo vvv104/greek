@@ -154,10 +154,10 @@ export class Progress {
   }
 
   summary(cards) {
-    const s = { total: cards.length, learned: 0, seen: 0, ok: 0, bad: 0 };
+    const s = { total: cards.length, learned: 0, seen: 0, ok: 0, bad: 0, steps: 0 }; // steps — пройденные шаги к «выучено»
     for (const c of cards) {
       const it = this.get(c.id);
-      s.learned += it.level >= LEARNED; s.seen += it.ok + it.bad > 0; s.ok += it.ok; s.bad += it.bad;
+      s.steps += Math.min(it.level, LEARNED); s.learned += it.level >= LEARNED; s.seen += it.ok + it.bad > 0; s.ok += it.ok; s.bad += it.bad;
     }
     return s;
   }

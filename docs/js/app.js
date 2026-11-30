@@ -21,11 +21,16 @@ function show(...nodes) {
   root.replaceChildren(...nodes.flat().filter(Boolean));
   scrollTo(0, 0);
 }
-const meter = (value, total, thin) => {
-  const p = total ? (100 * value) / total : 0, bar = h("i");
-  bar.style.width = p + "%";
-  return h("div", { class: "meter" + (thin ? " thin" : ""), role: "img", "aria-label": `${Math.floor(p)}%` }, bar);
+// value — готово, partial — ещё в работе (светлая часть полоски)
+const meter = (value, total, thin, partial = 0) => {
+  const p = x => (total ? (100 * x) / total : 0);
+  const bar = h("i"), rest = h("i", { class: "partial" });
+  bar.style.width = p(value) + "%";
+  rest.style.width = p(partial) + "%";
+  return h("div", { class: "meter" + (thin ? " thin" : ""), role: "img", "aria-label": `${Math.floor(p(value + partial))}%` }, bar, rest);
 };
+// полоска по словам: выученные + доля пути остальных
+const wordMeter = (s, thin) => meter(s.learned, s.total, thin, s.steps / LEARNED - s.learned);
 const share = (a, b) => (b ? Math.floor((100 * a) / b) : 0);
 const button = (label, onclick, cls = "", extra = {}) => h("button", { class: cls, onclick, type: "button", ...extra }, label);
 const header = title => h("div", { class: "row between" }, h("h1", {}, title), button("← На главную", home, "link"));
@@ -56,12 +61,12 @@ function home() {
     h("div", { class: "row between" }, h("h1", {}, "Греческий: слова"), button("Статистика", statistics, "link")),
     progress.warning && h("div", { class: "notice" }, progress.warning),
     h("section", { class: "card" },
-      h("div", { class: "row between" }, h("b", {}, `Выучено ${total.learned} из ${total.total}`),
+      h("div", { class: "row between" }, h("b", {}, `Выучено ${total.learned} из ${total.total}` + (total.seen > total.learned ? `, в работе ${total.seen - total.learned}` : "")),
         h("span", {}, `${share(total.learned, total.total)}%`)),
-      meter(total.learned, total.total),
+      wordMeter(total),
       h("p", { class: "muted" }, total.ok + total.bad
-        ? `Правильных ответов: ${percent(total.ok, total.bad)}% (${total.ok} верно, ${total.bad} неверно)`
-        : `Слово считается выученным после ${LEARNED} верных ответов подряд.`)),
+        ? `Правильных ответов: ${percent(total.ok, total.bad)}% (${total.ok} верно, ${total.bad} неверно). `
+        : "", `Слово считается выученным после ${LEARNED} верных ответов подряд.`)),
     h("section", { class: "card" },
       h("div", { class: "row" },
         h("div", { class: "seg", role: "group", "aria-label": "Какие уроки" },
@@ -71,7 +76,7 @@ function home() {
         "добавить слова из таблиц урока (числа, местоимения, …)"),
       h("div", { class: "actions" },
         h("button", { class: "primary", type: "button", disabled: !pool.length, onclick: () => start(() => buildSession(pool, progress, size), `Слова, ${name}`) },
-          "Учить слова", h("small", {}, `${name}: выучено ${ps.learned} из ${ps.total}`)),
+          "Учить слова", h("small", {}, `${name}: выучено ${ps.learned} из ${ps.total}` + (ps.seen > ps.learned ? `, в работе ${ps.seen - ps.learned}` : ""))),
         h("button", { type: "button", disabled: noSentences, onclick: () => start(() => buildSentences(lib, files, progress, lesson, upto, Math.min(size, 50)), `Предложения, ${name}`) },
           "Переводить предложения", h("small", {}, noSentences ? `начинаются с урока ${FIRST_SENTENCE_LESSON}` : "времена, падежи, склонения")),
         button("Список слов", () => wordList(lesson, upto, pool)))),
@@ -81,8 +86,9 @@ function home() {
         const s = progress.summary(select(lib.words, n, false));
         return h("button", {
           class: "lesson", type: "button", "aria-pressed": String(n === lesson),
-          "aria-label": `Урок ${n}, выучено ${s.learned} из ${s.total}`, onclick: () => { set("lesson", n); home(); },
-        }, h("b", {}, String(n)), h("small", {}, `${s.learned}/${s.total}`), meter(s.learned, s.total, true));
+          "aria-label": `Урок ${n}, выучено ${s.learned} из ${s.total}, в работе ${s.seen - s.learned}`, onclick: () => { set("lesson", n); home(); },
+        }, h("b", {}, String(n)), h("small", {}, `${s.learned}/${s.total}`),
+          s.seen > s.learned && h("small", {}, `начато ${s.seen - s.learned}`), wordMeter(s, true));
       }))),
     h("section", { class: "card" },
       h("h2", {}, "Отдельно"),

@@ -33,15 +33,16 @@ button.no { background: var(--no); border-color: var(--no); color: #fff; }
 button.link { border: 0; background: none; color: var(--accent); padding: 10px 4px; }
 select { font: inherit; min-height: 44px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
 
-.meter { height: 10px; margin: 6px 0; border-radius: 5px; background: var(--track); overflow: hidden; }
-.meter > i { display: block; height: 100%; background: var(--yes); border-radius: 5px; }
+.meter { display: flex; height: 10px; margin: 6px 0; border-radius: 5px; background: var(--track); overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--yes); }
+.meter > i.partial { background: #d9a22b; }
 .meter.thin { height: 5px; margin: 0; }
 
 .lessons { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
-.lesson { padding: 8px; text-align: center; line-height: 1.2; }
+.lesson { display: flex; flex-direction: column; justify-content: space-between; padding: 8px 4px; text-align: center; line-height: 1.2; }
 .lesson b { display: block; font-size: 1.15rem; }
 .lesson small { color: var(--muted); display: block; margin: 2px 0 5px; }
-.lesson[aria-pressed=true] { background: var(--soft); border: 2px solid var(--accent); padding: 7px; }
+.lesson[aria-pressed=true] { background: var(--soft); border: 2px solid var(--accent); padding: 7px 3px; }
 
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .seg button { border: 0; border-radius: 0; background: none; }
