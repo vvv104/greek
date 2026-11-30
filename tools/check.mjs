@@ -10,6 +10,7 @@ const errors = new Set();
 let seed = 7;
 const rng = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 const ACC = g.ACCENTED + "ΆΈΉΊΌΎΏ";
+const noAccent = w => /^(για|γεια|γιος?|μια|ποι(α|ο|ος))$/i.test(w); // один слог
 const accents = w => [...w].filter(ch => ACC.includes(ch)).length;
 
 // 1. Буквы и ударения
@@ -21,7 +22,7 @@ for (const name of ["words", "tables", "master", "proverbs", "sentences"]) {
     if (/[A-Za-z]|\p{Script=Greek}/u.test(c.ru)) errors.add(`${name}: нерусская буква в «${c.ru}»`);
     if (name === "proverbs") continue;
     for (const w of c.gr.match(/\p{L}+/gu) || [])
-      if (g.syllables(w).length >= 2 && !accents(w) && !/^(για|γεια|γιος?|μια|ποι(α|ο|ος))$/i.test(w)) errors.add(`${name}: нет ударения «${w}» в «${c.gr}»`);
+      if (g.syllables(w).length >= 2 && !accents(w) && !noAccent(w)) errors.add(`${name}: нет ударения «${w}» в «${c.gr}»`);
   }
 }
 console.log("уроки:", lib.lessons[0], "…", lib.lessons.at(-1));
@@ -38,7 +39,7 @@ for (let lesson = lib.lessons[0]; lesson <= last + 1; lesson++) {
       errors.add(`тема ${t}, урок ${lesson}: ${c.ru} → ${c.gr}`);
     for (const w of c.gr.match(/\p{L}+/gu)) {
       const a = accents(w);
-      if ((g.syllables(w).length >= 2 && !a) || a > 2) errors.add(`ударение «${w}»: ${c.gr}`);
+      if ((g.syllables(w).length >= 2 && !a && !noAccent(w)) || a > 2) errors.add(`ударение «${w}»: ${c.gr}`);
     }
   }
 }
