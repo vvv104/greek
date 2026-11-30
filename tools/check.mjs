@@ -71,10 +71,27 @@ let hits = 0;
 for (let i = 0; i < 50; i++) {
   const n = core.buildSession(cards, p2, 20, rng);
   assert.equal(new Set(n).size, 20);
-  assert.equal(n.filter(c => p2.seen(c.id)).length, 12);
+  assert.equal(n.filter(c => !p2.seen(c.id)).length, 14, "новых слов больше всего");
   hits += n.includes(first);
 }
-assert(hits > 35, "слабые слова возвращаются чаще: " + hits);
+assert.equal(hits, 50, "незапомненное слово есть в каждом заходе");
+// один урок заново: новые и незапомненные — всегда, выученное на шаг — немного
+{
+  const q = new core.Progress(memory()), L = core.select(lib.words, 2, false);
+  L.forEach((c, i) => q.record(c.id, i >= 3, 1000 + i));
+  let n = core.buildSession(L, q, 20, rng, 5000);
+  assert(L.slice(0, 3).every(c => n.includes(c)), "ошибочные в заходе");
+  assert.equal(n.length, Math.min(L.length, 3 + 6));
+  assert(n.includes(L[3]) && n.includes(L[8]), "давно не спрошенные — раньше");
+  assert.equal(core.buildSession(L, q, 1000, rng, 5000).length, L.length, "«все» — весь урок");
+  for (let k = 0; k < 3; k++) L.forEach((c, i) => i && q.record(c.id, true, 6000));
+  n = core.buildSession(L, q, 20, rng, 7000);
+  assert(n.includes(L[0])); assert.equal(n.length, 6, "выученное лишь дополняет короткий заход");
+  q.record(L[5].id, false, 8000);
+  assert(core.buildSession(L, q, 20, rng, 9000).includes(L[5]), "забытое возвращается");
+  for (let k = 0; k < 3; k++) L.forEach(c => q.record(c.id, true, 9000));
+  assert.equal(core.buildSession(L, q, 20, rng, 9500).length, Math.min(20, L.length), "всё выучено — повторяем всё");
+}
 // перенос на другое устройство
 const p3 = new core.Progress(memory());
 p3.merge(p2.dump()); p3.merge(p2.dump());

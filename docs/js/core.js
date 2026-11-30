@@ -149,6 +149,7 @@ export class Progress {
     const it = (this.items[id] ||= { ...EMPTY });
     it[correct ? "ok" : "bad"]++;
     it.level = correct ? Math.min(MAX_LEVEL, it.level + 1) : Math.max(0, Math.min(it.level, LEARNED) - 2);
+    it.miss = !correct; // последний ответ неверный
     it.last = now;
   }
 
@@ -190,26 +191,43 @@ export function shuffle(a, rng) {
 const weightedOrder = (cards, weight, rng) => cards
   .map(c => [rng() ** (1 / Math.max(weight(c), 1e-6)), c]).sort((a, b) => b[0] - a[0]).map(p => p[1]);
 
-// Слабые слова в первую очередь (до 60%), повторение выученных (до 15%), остальное — новые по порядку уроков
+// Не запомнилось: последний ответ неверный или ошибок много
+const isHard = it => it.level < LEARNED && (it.level === 0 || it.miss || 3 * it.bad >= it.ok + it.bad);
+
+// Заход — прежде всего новые и незапомненные слова. Слова, на которые уже отвечали верно, — только закрепление:
+// не больше 30% захода (или столько же, сколько новых и трудных), даже если заход выйдет короче заданного.
 export function buildSession(cards, progress, size, rng = Math.random, now = Date.now()) {
-  let weak = [], fresh = [], due = [], rest = [];
+  let hard = [], fresh = [], growing = [], due = [], rest = [];
   for (const c of cards) {
     const it = progress.get(c.id);
     if (!progress.seen(c.id)) fresh.push(c);
-    else if (it.level < LEARNED) weak.push(c);
+    else if (isHard(it)) hard.push(c);
+    else if (it.level < LEARNED) growing.push(c);
     else if (now - it.last > REVIEW_DAYS[it.level] * DAY) due.push(c);
     else rest.push(c);
   }
-  weak = weightedOrder(weak, c => weakness(progress.get(c.id)), rng);
-  due.sort((a, b) => progress.get(a.id).last - progress.get(b.id).last);
-  rest = weightedOrder(rest, c => 0.2 + weakness(progress.get(c.id)), rng);
-  fresh = shuffle(fresh, rng).sort((a, b) => a.lessons[0] - b.lessons[0]);
+  const weak = c => weakness(progress.get(c.id)), last = c => progress.get(c.id).last;
+  hard = weightedOrder(hard, weak, rng);
+  growing = shuffle(growing, rng).sort((x, y) => last(x) - last(y)); // кого давно не спрашивали — раньше
+  due.sort((x, y) => last(x) - last(y));
+  rest = weightedOrder(rest, c => 0.2 + weak(c), rng);
+  fresh = shuffle(fresh, rng).sort((x, y) => x.lessons[0] - y.lessons[0]);
 
-  const take = [...weak.slice(0, Math.round(size * 0.6)), ...due.slice(0, Math.round(size * 0.15))];
-  for (const pool of [fresh, weak, due, rest]) {
+  const all = size >= 1000; // «все» — без ограничений
+  const known = [...growing, ...due], share = f => Math.round(size * f);
+  const take = [...hard.slice(0, share(0.4)), ...known.slice(0, share(0.2))];
+  const add = (pool, n) => { // n — до скольких карточек можно дополнить заход
     const chosen = new Set(take);
-    take.push(...pool.filter(c => !chosen.has(c)).slice(0, Math.max(0, size - take.length)));
-  }
+    take.push(...pool.filter(c => !chosen.has(c)).slice(0, Math.max(0, Math.min(n, size) - take.length)));
+  };
+  add(fresh, size);
+  add(hard, size);
+  const goal = hard.length + fresh.length; // новых и трудных (все они уже взяты, если заход не заполнен)
+  const limit = all || !goal ? size : goal + Math.max(share(0.3), goal);
+  add(growing, limit);
+  add(due, limit);
+  // выученное и недавно спрошенное — когда учить больше нечего или заход вышел совсем коротким
+  add(rest, all || !take.length ? size : share(0.3));
   return shuffle(take, rng);
 }
 
