@@ -57,7 +57,7 @@ function home() {
   const sizes = h("select", { "aria-label": "Сколько карточек", onchange: e => { set("size", +e.target.value); home(); } },
     [10, 20, 30, 50, 1000].map(n => h("option", { value: n, selected: n === size }, n === 1000 ? "все" : n)));
 
-  const timers = h("select", { "aria-label": "Секунд на слово", onchange: e => set("timer", +e.target.value) },
+  const timers = h("select", { "aria-label": "Секунд на слово", onchange: e => { set("timer", +e.target.value); home(); } },
     [5, 7, 10, 15, 20, 30].map(n => h("option", { value: n, selected: n === opt("timer", TIMER) }, `${n} с`)));
 
   show(
@@ -79,11 +79,12 @@ function home() {
         "добавить слова из таблиц урока (числа, местоимения, …)"),
       h("div", { class: "row" },
         h("label", { class: "check" }, h("input", { type: "checkbox", checked: opt("timerOn", false), onchange: e => { set("timerOn", e.target.checked); home(); } }),
-          "таймер на каждое слово"),
+          "⏱ таймер на каждое слово"),
         opt("timerOn", false) && timers),
       h("div", { class: "actions" },
         h("button", { class: "primary", type: "button", disabled: !pool.length, onclick: () => start(() => buildSession(pool, progress, size), `Слова, ${name}`, { pool, name, lesson: upto ? 0 : lesson }) },
-          "Учить слова", h("small", {}, `${name}: выучено ${ps.learned} из ${ps.total}` + (ps.seen > ps.learned ? `, в работе ${ps.seen - ps.learned}` : ""))),
+          "Учить слова", h("small", {}, `${name}: выучено ${ps.learned} из ${ps.total}` + (ps.seen > ps.learned ? `, в работе ${ps.seen - ps.learned}` : "")),
+          h("small", {}, opt("timerOn", false) ? `⏱ таймер: ${opt("timer", TIMER)} с на слово` : "⏱ таймер выключен")),
         h("button", { type: "button", onclick: () => start(() => buildSentences(lib, files, progress, lesson, upto, Math.min(size, 50)), `Предложения, ${name}`) },
           "Переводить предложения", h("small", {}, `грамматика и слова: ${name}`)),
         button("Список слов", () => wordList(lesson, upto, pool)))),
@@ -329,6 +330,24 @@ function prayer() {
     h("input", { type: "checkbox", checked: true, onchange: e => { ru = e.target.checked; draw(); } }), "показывать перевод"), list);
 }
 
+// ---------------------------------------------------------------- обновление
+// Вернулись на открытую раньше страницу, а на сайте новая версия — перезагрузить (только с главной)
+let version = "";
+async function siteVersion() {
+  try {
+    const tags = await Promise.all(["js/app.js", "js/core.js", "js/grammar.js", "style.css", ...DATA_FILES.map(n => `data/${n}.txt`)].map(async f => {
+      const r = await fetch(f, { method: "HEAD", cache: "no-store" });
+      return r.ok ? r.headers.get("last-modified") || "" : "";
+    }));
+    return tags.every(Boolean) ? tags.join() : "";
+  } catch { return ""; } // нет интернета
+}
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden || !version) return;
+  const now = await siteVersion();
+  if (now && now !== version && document.querySelector(".lessons")) location.reload();
+});
+
 // ---------------------------------------------------------------- перенос прогресса
 function exportProgress() {
   const a = h("a", { href: URL.createObjectURL(new Blob([progress.dump()], { type: "application/json" })),
@@ -359,6 +378,7 @@ try {
   progress = new Progress(localStorage);
   home();
   navigator.storage?.persist?.().catch(() => {}); // просим браузер не очищать прогресс
+  version = await siteVersion();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 } catch (e) {
   show(h("h1", {}, "Не удалось запустить"), h("p", {}, e.message));
