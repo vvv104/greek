@@ -18,6 +18,7 @@ function h(tag, props = {}, ...children) {
 }
 function show(...nodes) {
   onKey = null;
+  stopTimer();
   root.replaceChildren(...nodes.flat().filter(Boolean));
   scrollTo(0, 0);
 }
@@ -56,6 +57,9 @@ function home() {
   const sizes = h("select", { "aria-label": "Сколько карточек", onchange: e => { set("size", +e.target.value); home(); } },
     [10, 20, 30, 50, 1000].map(n => h("option", { value: n, selected: n === size }, n === 1000 ? "все" : n)));
 
+  const timers = h("select", { "aria-label": "Секунд на слово", onchange: e => set("timer", +e.target.value) },
+    [5, 7, 10, 15, 20, 30].map(n => h("option", { value: n, selected: n === opt("timer", TIMER) }, `${n} с`)));
+
   show(
     h("div", { class: "row between" }, h("h1", {}, "Греческий: слова"), button("Статистика", statistics, "link")),
     progress.warning && h("div", { class: "notice" }, progress.warning),
@@ -73,6 +77,10 @@ function home() {
         h("label", { class: "row" }, "Карточек:", sizes)),
       h("label", { class: "check" }, h("input", { type: "checkbox", checked: tables, onchange: e => { set("tables", e.target.checked); home(); } }),
         "добавить слова из таблиц урока (числа, местоимения, …)"),
+      h("div", { class: "row" },
+        h("label", { class: "check" }, h("input", { type: "checkbox", checked: opt("timerOn", false), onchange: e => { set("timerOn", e.target.checked); home(); } }),
+          "таймер на каждое слово"),
+        opt("timerOn", false) && timers),
       h("div", { class: "actions" },
         h("button", { class: "primary", type: "button", disabled: !pool.length, onclick: () => start(() => buildSession(pool, progress, size), `Слова, ${name}`, { pool, name, lesson: upto ? 0 : lesson }) },
           "Учить слова", h("small", {}, `${name}: выучено ${ps.learned} из ${ps.total}` + (ps.seen > ps.learned ? `, в работе ${ps.seen - ps.learned}` : ""))),
@@ -108,6 +116,44 @@ function home() {
 const masterPool = () => lib.master.map(c => (c.lessons[0] ? c : { ...c, lessons: [1000] }));
 
 // ---------------------------------------------------------------- тренировка
+// Кольцо-таймер: из полного зелёного убывает, желтеет, краснеет. Пока страница скрыта, время не идёт
+const TIMER = 10; // секунд на слово; у предложений и поговорок таймера нет
+const isLong = card => ["s", "g", "p"].includes(card.kind);
+let stopTimer = () => {};
+// 0 — зелёный, 0,5 — жёлтый, 1 — красный
+const heat = x => `hsl(${Math.round(125 * (1 - Math.max(0, Math.min(1, x))))} 75% 45%)`;
+function timerRing() {
+  const ring = h("div", { class: "ring", role: "timer", "aria-label": "Время на ответ" });
+  ring.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle class="arc" cx="50" cy="50" r="43" pathLength="100" stroke-dasharray="100"/></svg><b></b>';
+  return ring;
+}
+// Без кольца (предложения, таймер выключен) только считает время: onPass получает прошедшие миллисекунды
+function startTimer(ring, seconds, onPass, onEnd) {
+  const arc = ring && ring.querySelector(".arc"), text = ring && ring.querySelector("b");
+  let left = seconds * 1000, prev = performance.now();
+  if (ring) text.textContent = seconds;
+  stopTimer();
+  const count = () => {
+    const now = performance.now(), passed = document.hidden ? 0 : Math.min(now - prev, 5000); // сон телефона не в счёт
+    prev = now;
+    const used = ring ? Math.min(passed, left) : passed;
+    left -= used;
+    onPass(used);
+  };
+  const id = setInterval(() => {
+    count();
+    if (!ring) return;
+    if (left <= 0) { stopTimer(); return onEnd(); }
+    const n = String(Math.ceil(left / 1000));
+    arc.style.strokeDashoffset = 100 * (1 - left / (seconds * 1000));
+    arc.style.stroke = heat(1 - left / (seconds * 1000));
+    if (text.textContent !== n) text.textContent = n;
+  }, 100);
+  const away = () => { prev = performance.now(); };
+  document.addEventListener("visibilitychange", away);
+  stopTimer = () => { count(); clearInterval(id); document.removeEventListener("visibilitychange", away); stopTimer = () => {}; };
+}
+
 // scope — слова урока (уроков), по которым после захода показать общий результат
 function start(build, title, scope = null) {
   const cards = build();
@@ -118,8 +164,7 @@ function start(build, title, scope = null) {
 }
 
 function frame(s, card, body, question, buttons) {
-  const sentence = card.kind === "s" || card.kind === "g" || card.kind === "p";
-  return h("div", { class: "study" + (sentence ? " sentence" : "") },
+  return h("div", { class: "study" + (isLong(card) ? " sentence" : "") },
     h("div", { class: "row between" },
       h("span", { class: "muted" }, `${s.log.title}: ${Math.min(s.done + (s.isRepeat ? 0 : 1), s.total)} из ${s.total}`),
       h("span", { class: "muted" }, s.done ? `верно ${s.log.ok}, неверно ${s.log.bad} — ${percent(s.log.ok, s.log.bad)}%` : ""),
@@ -147,25 +192,28 @@ function ask(s, restart) {
   const c = s.current;
   if (!c) return summary(s);
   const many = c.kind === "g" || c.kind === "s";
-  const body = [h("div", { class: "ru" }, c.ru), c.hint && h("div", { class: "muted" }, c.hint)];
+  const seconds = isLong(c) || !opt("timerOn", false) ? 0 : opt("timer", TIMER), ring = seconds > 0 && timerRing();
+  const body = [ring, h("div", { class: "ru" }, c.ru), c.hint && h("div", { class: "muted" }, c.hint)];
   const q = many ? "Переведите предложение вслух. Получилось?" : "Скажите по-гречески вслух. Получилось?";
   const buttons = pair("Да", "Нет", () => reveal(s, true), () => reveal(s, false));
   showWithKeys(frame(s, c, body, [q, h("span", { class: "keys" }, " Клавиши: ← нет, → да.")], buttons));
+  startTimer(ring, seconds, ms => { if (!s.isRepeat) s.waited = (s.waited || 0) + ms; }, () => reveal(s, false, true));
 }
 
-function reveal(s, named) {
-  const c = s.current;
+// late — время вышло; нажатие, опоздавшее на долю секунды, не должно пролистнуть ответ
+function reveal(s, named, late = false) {
+  const c = s.current, shown = performance.now();
   const many = c.kind === "g" || c.kind === "s";
   const body = [h("div", { class: "ru" }, c.ru), h("div", { class: "gr", lang: "el" }, c.gr),
     c.topic && h("span", { class: "tag" }, c.topic),
     many && h("p", { class: "muted" }, "Другой порядок слов или лишнее местоимение (εγώ, εσύ …) — не ошибка.")];
-  const next = correct => { s.answer(named, correct); ask(s); };
+  const next = correct => { if (late && performance.now() - shown < 700) return; s.answer(named, correct); ask(s); };
   if (named) {
     const buttons = pair("Да, верно", "Нет, ошибся", () => next(true), () => next(false));
     return showWithKeys(frame(s, c, body, "Было правильно?", buttons));
   }
   onKeyPending = k => (["arrowright", "enter", " "].includes(k) ? (next(false), true) : false);
-  showWithKeys(frame(s, c, body, "Прочитайте вслух — слово ещё вернётся.", h("div", { class: "big one" }, button("Дальше", () => next(false), "primary"))));
+  showWithKeys(frame(s, c, body, (late ? "Время вышло — не засчитано. " : "") + "Прочитайте вслух — карточка ещё вернётся.", h("div", { class: "big one" }, button("Дальше", () => next(false), "primary"))));
 }
 
 // Средний результат по уроку на данный момент — за все заходы; в режиме «Все до» ещё и по урокам этого захода
@@ -185,8 +233,24 @@ function scopeResult({ pool, name, lesson }, answered) {
     })));
 }
 
+// Сколько всего думали над карточками (без повторов). Просто для сведения: ни на что не влияет
+const LONG_LIMIT = 30; // секунд на предложение — шкала полоски там, где таймера нет
+function waitResult(s) {
+  const limit = [...s.answered].reduce((a, c) => a + (isLong(c) ? LONG_LIMIT : opt("timer", TIMER)), 0);
+  const total = (s.waited || 0) / 1000, part = Math.min(1, total / limit), sec = Math.round(total);
+  const bar = h("i");
+  bar.style.width = 100 * part + "%";
+  bar.style.background = heat(part);
+  const avg = (total / s.done).toLocaleString("ru", { maximumFractionDigits: 1 });
+  return h("div", { class: "wait" },
+    h("div", { class: "row between" }, h("span", {}, "Время на ответы: ", h("b", {}, sec < 60 ? `${sec} с` : `${Math.floor(sec / 60)} мин ${sec % 60} с`)),
+      h("span", { class: "muted" }, `в среднем ${avg} с`)),
+    h("div", { class: "meter", role: "img", "aria-label": `${Math.round(100 * part)}% отведённого времени` }, bar));
+}
+
 function summary(s) {
   if (!s.done) return home();
+  stopTimer();
   const { ok, bad, unknown } = s.log;
   show(header("Итог захода"),
     h("section", { class: "card" },
@@ -196,6 +260,7 @@ function summary(s) {
         h("div", {}, h("b", {}, String(ok)), "верно"),
         h("div", {}, h("b", {}, String(unknown)), "не вспомнил"),
         h("div", {}, h("b", {}, String(bad - unknown)), "ошибся")),
+      waitResult(s),
       h("div", { class: "actions" }, button("Ещё заход", () => again(), "primary"), button("На главную", home))),
     s.scope && scopeResult(s.scope, s.answered),
     s.mistakes.length && h("section", { class: "card" }, h("h2", {}, "Повторите"),

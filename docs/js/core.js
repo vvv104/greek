@@ -77,7 +77,7 @@ export class Library {
     addHints(this.master);
     this.proverbs = parse(files.proverbs, "proverbs").map(r => card("p:" + r.left, r.left, r.right, r.lesson, "p"));
     this.sentences = parse(files.sentences, "sentences")
-      .map(r => card("s:" + r.right, r.right, r.left, r.lesson, "s", "Предложение из конспекта"));
+      .map(r => card("s:" + r.right, r.right, r.left, r.lesson, "s", "Готовая фраза"));
     this.prayer = parse(files.prayer, "prayer").map(r => ({ gr: r.left, ru: r.right }));
     this.lessons = [...new Set([...all.flatMap(c => c.lessons), ...this.sentences.map(c => c.lessons[0])])]
       .sort((a, b) => a - b);
